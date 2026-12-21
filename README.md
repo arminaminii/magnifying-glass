@@ -1,6 +1,6 @@
-# DocForensics (`v0.8`) — سامانهٔ تشخیص جعل اسناد (مسیر دو-سرعته Cascade + ممیزی معنایی اختیاری)
+# DocForensics (`v0.8`) — Magnifying Glass (ذره‌بین)
 
-**DocForensics** یک پلتفرم کامل برای تحلیل و تشخیص جعل اسناد (تصویر و PDF) است که تمام فازهای **۰ تا ۶**، **۳ قانون مهندسی بهینه‌سازی بدون افت دقت** و **فاز ۸ اختیاری («ممیزی معنایی و حسابداری»)** را در یک معماری یکپارچه با پنل واحد ارائه می‌دهد.
+**DocForensics** (مخزن **`magnifying-glass`**) یک پلتفرم کامل برای تحلیل و تشخیص جعل اسناد (تصویر و PDF) است که تمام فازهای **۰ تا ۶**، **۳ قانون مهندسی بهینه‌سازی بدون افت دقت** و **فاز ۸ اختیاری («ممیزی معنایی و حسابداری»)** را در یک معماری یکپارچه با پنل واحد ارائه می‌دهد.
 
 ---
 
@@ -17,7 +17,7 @@
 ## معماری و ساختار پوشه‌ها
 
 ```text
-doc-forensics-v0.8/
+magnifying-glass/
 ├── backend/
 │   ├── config/                 # تنظیمات Django (local/prod)، Celery، ASGI/WSGI و URLها
 │   ├── apps/
@@ -56,39 +56,58 @@ doc-forensics-v0.8/
 
 ---
 
-## پیش‌نیازها
+## راهنمای گام‌به‌گام اجرا روی ویندوز (پیشنهادی)
 
-- **اجرای محلی (SQLite + Local Storage):** Python 3 (سازگار با `Django>=5.2,<5.3` و `numpy>=1.26,<3.0`)
-- **اجرای Docker (پیشنهادی برای تست صف‌ها و ذخیرهٔ S3):** Docker و Docker Compose
-- **اجرای GPU/Triton (اختیاری در پروداکشن):** NVIDIA Container Toolkit و وزن‌های تبدیل‌شده به ONNX/TensorRT
+این روش نیاز به Docker ندارد و با **SQLite**، **ذخیره‌سازی محلی**، **Celery Eager** و استنتاج `local_stub` روی سیستم ویندوز بالا می‌آید.
 
----
+### گام ۱: نصب پیش‌نیازها
+1. **Python 3.11 یا 3.12** را از سایت رسمی [python.org](https://www.python.org/downloads/windows/) دانلود و نصب کنید.
+   > **مهم:** در صفحهٔ اول نصب Python، حتماً تیک **`Add python.exe to PATH`** را بزنید.
+2. **Git for Windows** را از [git-scm.com](https://git-scm.com/download/win) نصب کنید.
 
-## ۱. اجرای سریع محلی (بدون Docker)
-
-این حالت به‌صورت پیش‌فرض از **SQLite**، **ذخیره‌سازی محلی**، **Celery Eager** و بک‌اند استنتاج `local_stub` استفاده می‌کند.
-
-### لینوکس / macOS
-```bash
-chmod +x run_local.sh
-./run_local.sh
+### گام ۲: دریافت پروژه از گیت‌هاب
+**PowerShell** یا **Command Prompt (CMD)** را باز کنید و دستورات زیر را بزنید:
+```powershell
+git clone https://github.com/arminaminii/magnifying-glass.git
+cd magnifying-glass
 ```
 
-### ویندوز
-```bat
-run_local.bat
+### گام ۳: ساخت و فعال‌سازی محیط مجازی (`venv`)
+در همان پنجرهٔ PowerShell:
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
 ```
+اگر در PowerShell خطای **Execution Policy** گرفتید، این دستور را یک بار بزنید و دوباره فعال کنید:
+```powershell
+Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+.\.venv\Scripts\Activate.ps1
+```
+*(اگر از **CMD** استفاده می‌کنید، به‌جای دستور بالا بزنید: `.venv\Scripts\activate.bat`)*
 
-### اجرای دستی گام‌به‌گام
-```bash
+### گام ۴: نصب وابستگی‌های پایتون
+```powershell
+python -m pip install --upgrade pip
 pip install -r requirements.txt
-cp .env.example .env
+```
 
-# اختیاری: آموزش مدل fusion و اجرای بنچمارک و گیت رگرسیون
-python synthetic_lab/train_fusion_model.py --out weights/fusion_model.joblib
-python synthetic_lab/benchmark_cascade.py
-python synthetic_lab/run_regression.py --model weights/fusion_model.joblib
+### گام ۵: ساخت فایل تنظیمات محیطی (`.env`)
+```powershell
+copy .env.example .env
+```
+*(یا در PowerShell: `Copy-Item .env.example .env`)*
 
+برای اجرای محلی نیازی به تغییر مقادیر پیش‌فرض نیست، چون `USE_SQLITE=true`، `CELERY_TASK_ALWAYS_EAGER=true` و `STORAGE_BACKEND=local` تنظیم شده‌اند.
+
+### گام ۶: آموزش مدل ادغام و اجرای بنچمارک (اختیاری ولی پیشنهادی)
+```powershell
+python synthetic_lab\train_fusion_model.py --out weights\fusion_model.joblib
+python synthetic_lab\benchmark_cascade.py
+python synthetic_lab\run_regression.py --model weights\fusion_model.joblib
+```
+
+### گام ۷: آماده‌سازی دیتابیس، اجرای تست‌ها و بالا آوردن سرور
+```powershell
 cd backend
 python manage.py makemigrations --noinput
 python manage.py migrate
@@ -98,11 +117,56 @@ python manage.py test apps.documents
 python manage.py runserver 0.0.0.0:8000
 ```
 
-پس از اجرا، سرویس روی `http://localhost:8000` در دسترس است.
+حالا مرورگر را باز کنید و وارد آدرس زیر شوید:
+- **`http://127.0.0.1:8000`** (یا `http://localhost:8000`)
+
+### روش میان‌بر ویندوز (`run_local.bat`)
+پس از انجام گام‌های ۱ تا ۴ (نصب وابستگی‌ها در `.venv`)، در دفعات بعدی کافی است فایل **`run_local.bat`** را داخل محیط مجازی فعال اجرا کنید تا به‌صورت خودکار `.env` (در صورت نبود)، `makemigrations`، `migrate`، `seed_demo` و `runserver` اجرا شوند.
+
+### اجرای ویندوز با Docker Desktop (اختیاری — برای تست Postgres + Redis + SeaweedFS + Celery)
+1. **Docker Desktop for Windows** (با بک‌اند WSL 2) را نصب و اجرا کنید.
+2. در PowerShell داخل پوشهٔ پروژه:
+   ```powershell
+   Copy-Item .env.example .env
+   docker compose up --build
+   ```
+3. پس از بالا آمدن کانتینرها، سرویس روی `http://localhost:8000` در دسترس است.
+
+### رفع خطاهای رایج در ویندوز
+- **`python is not recognized`:** هنگام نصب پایتون تیک `Add python.exe to PATH` زده نشده؛ پایتون را Repair/Modify کنید یا با `py` تست کنید (`py --version`).
+- **`ExecutionPolicy` در PowerShell:** از `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` استفاده کنید یا پروژه را در CMD اجرا کنید.
+- **پورت `8000` اشغال است:** سرور را روی پورت دیگری بالا بیاورید: `python manage.py runserver 0.0.0.0:8001`.
+- **تنظیمات پس از کلون مجدد:** اگر قبلاً فایل `weights\fusion_model.joblib` ساخته نشده، حتماً دستور گام ۶ را بزنید یا مطمئن شوید `INFERENCE_BACKEND=local_stub` در `.env` فعال است.
 
 ---
 
-## ۲. اجرای توسعه با Docker Compose
+## اجرای سریع محلی روی لینوکس / macOS
+
+```bash
+pip3 install -r requirements.txt
+chmod +x run_local.sh
+./run_local.sh
+```
+
+یا به‌صورت دستی:
+```bash
+cp .env.example .env
+python3 synthetic_lab/train_fusion_model.py --out weights/fusion_model.joblib
+python3 synthetic_lab/benchmark_cascade.py
+python3 synthetic_lab/run_regression.py --model weights/fusion_model.joblib
+
+cd backend
+python3 manage.py makemigrations --noinput
+python3 manage.py migrate
+python3 manage.py seed_demo
+python3 manage.py check
+python3 manage.py test apps.documents
+python3 manage.py runserver 0.0.0.0:8000
+```
+
+---
+
+## اجرای توسعه با Docker Compose
 
 این پیکربندی سرویس‌های زیر را بالا می‌آورد:
 - `postgres` (`pgvector/pgvector:0.8.7-pg17` روی پورت `5432`)
@@ -122,7 +186,7 @@ docker compose up --build
 
 ---
 
-## ۳. اجرای پروداکشن (`docker-compose.prod.yml`)
+## اجرای پروداکشن (`docker-compose.prod.yml`)
 
 اورراید پروداکشن وب‌اپ را با **Gunicorn + gevent** (۴ ورکر) پشت **Nginx** اجرا می‌کند و **Prometheus** (`127.0.0.1:9090`) و **Grafana** (`127.0.0.1:3000`) را نیز اضافه می‌کند.
 
@@ -141,7 +205,7 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
 
 ---
 
-## ۴. رجیستری مدل‌های لایهٔ ۳ (`triton_models/model_registry.json`)
+## رجیستری مدل‌های لایهٔ ۳ (`triton_models/model_registry.json`)
 
 | مدل | نقش | ابعاد ورودی | شرط اجرا | وضعیت لایسنس وزن پیش‌آموزش‌دیده |
 | --- | --- | --- | --- | --- |
@@ -154,7 +218,7 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
 
 ---
 
-## ۵. راهنمای متغیرهای محیطی (`.env.example`)
+## راهنمای متغیرهای محیطی (`.env.example`)
 
 | متغیر | مقدار پیش‌فرض | توضیح |
 | --- | --- | --- |
@@ -175,19 +239,11 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
 
 ---
 
-## ۶. تست، بنچمارک و عملیات
+## نتایج تأییدشدهٔ آزمایشگاه مصنوعی (`synthetic_lab/`)
 
-- **تست‌های واحد Django:**
-  ```bash
-  cd backend && python manage.py test apps.documents
-  ```
-- **بنچمارک و گیت رگرسیون (`synthetic_lab/`):**
-  ```bash
-  python synthetic_lab/benchmark_cascade.py
-  python synthetic_lab/run_regression.py --model weights/fusion_model.joblib
-  ```
-- **تست بار (`load_tests/`):** فایل‌های `load_tests/locustfile.py` و `load_tests/run_triton_perf.sh` در دسترس هستند (برای Locust، `locust>=2.31,<3.0` را از `requirements-optional-dl.txt` نصب کنید).
-- **پشتیبان‌گیری و بازیابی (`ops/`):** از اسکریپت `ops/backup_restore.sh` استفاده کنید.
+- **آموزش مدل ادغام (`train_fusion_model.py`):** `261` نمونه (`136` مثبت، `125` منفی)، `brier_score: 0.00108`، `roc_auc: 1.0`، `f1_at_0_5: 1.0`.
+- **بنچمارک دو-سرعته (`benchmark_cascade.py`):** `gate_passed: true`، `Recall=1.0` و `Micro-Forgery Recall=1.0` در هر دو مسیر با `FPR=0.0` و `16.94%` کاهش میانگین زمان اجرا (`796.5 ms` → `661.6 ms`).
+- **گیت رگرسیون (`run_regression.py`):** ۲۱ سناریو (`TP=16`, `TN=5`, `FP=0`, `FN=0`)، `Precision=100%`، `Recall=100%`، `F1=100%`، `FPR=0%` و `LowConf=True`.
 
 ---
 

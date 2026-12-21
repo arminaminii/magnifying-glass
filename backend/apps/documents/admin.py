@@ -7,6 +7,5 @@ admin.site.register(SplitPage)
 admin.site.register(EvidenceItem)
 admin.site.register(EvidenceLink)
 admin.site.register(AnalystFeedback)
-admin.site.register(AuditLog, StampSignatureRegistry)
-
 admin.site.register(AuditLog)
+admin.site.register(StampSignatureRegistry)
