@@ -153,7 +153,7 @@ def evaluate_decision_rules(
         conf += 6.0
 
     disagreement = abs(ml_score - heuristic_score)
-    if disagreement >= 32.0 and not any(r.startswith("HARD_OVERRIDE:") for r in triggered_rules):
+    if disagreement >= 32.0 and not only_soft_cues and not any(r.startswith("HARD_OVERRIDE:") for r in triggered_rules):
         conf -= 18.0
         triggered_rules.append(f"CONFLICT:ML_VS_HEURISTIC({disagreement:.1f})")
 
