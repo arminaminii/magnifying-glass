@@ -1,0 +1,26 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ورود | DocForensics</title>
+  <link rel="stylesheet" href="{% static 'css/console.css' %}" />
+</head>
+<body class="auth-body">
+  <div class="auth-card">
+    <h1 style="margin-bottom:6px;">DocForensics</h1>
+    <p class="muted" style="margin-bottom:18px;">پنل یکپارچه آپلود و ارزیابی دستکاری اسناد (فاز ۰)</p>
+    {% if error %}<div class="alert-err">{{ error }}</div>{% endif %}
+    <form method="post">
+      {% csrf_token %}
+      <label>نام کاربری</label>
+      <input name="username" class="input ltr" required autofocus />
+      <label>رمز عبور</label>
+      <input name="password" type="password" class="input ltr" required />
+      <button class="btn btn-primary" style="width:100%;margin-top:12px;">ورود</button>
+    </form>
+    <div class="demo-note">دمو: <code>analyst</code> / <code>Analyst@12345</code></div>
+  </div>
+</body>
+</html>

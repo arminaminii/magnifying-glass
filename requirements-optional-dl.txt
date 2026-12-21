@@ -1,0 +1,9 @@
+# Optional GPU / Deep Learning Plugins (Phase 4A)
+# Install on GPU/Triton inference nodes or for local ONNX Runtime execution:
+# onnxruntime>=1.19,<2.0          # or onnxruntime-gpu>=1.19,<2.0
+# tritonclient[grpc,http]>=2.48
+# imdlbenco>=0.1
+# ultralytics>=8.3,<9.0
+# xgboost>=2.1,<3.0
+# lightgbm>=4.5,<5.0
+# locust>=2.31,<3.0

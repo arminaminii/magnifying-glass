@@ -1,0 +1,27 @@
+# LICENSE NOTICE: Pretrained CAT-Net weights are CC BY-NC 4.0 (Non-Commercial).
+# For commercial production, deploy ONLY internally fine-tuned weights and set
+# INTERNALLY_RETRAINED_MODELS=catnet in .env.
+name: "catnet"
+platform: "tensorrt_plan"
+max_batch_size: 8
+
+input [
+  {
+    name: "image"
+    data_type: TYPE_FP32
+    dims: [ 3, 512, 512 ]
+  }
+]
+output [
+  {
+    name: "manipulation_map"
+    data_type: TYPE_FP32
+    dims: [ 1, 512, 512 ]
+  }
+]
+
+dynamic_batching {
+  preferred_batch_size: [ 4, 8 ]
+  max_queue_delay_microseconds: 15000
+}
+instance_group [ { count: 1, kind: KIND_GPU } ]

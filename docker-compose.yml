@@ -1,0 +1,161 @@
+services:
+  postgres:
+    image: pgvector/pgvector:0.8.7-pg17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-docforensics}
+      POSTGRES_USER: ${POSTGRES_USER:-docforensics}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-docforensics_dev_pass}
+    ports:
+      - "127.0.0.1:5432:5432"
+    shm_size: 256m
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/init_pgvector.sql:/docker-entrypoint-initdb.d/01-pgvector.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-docforensics} -d ${POSTGRES_DB:-docforensics}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:latest
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  seaweedfs:
+    image: chrislusf/seaweedfs:latest
+    restart: unless-stopped
+    command: >
+      server -dir=/data -s3 -s3.port=9000 -s3.config=/etc/seaweedfs/s3.json
+      -master.port=9333 -volume.port=8080 -filer -filer.port=8888
+    ports:
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:8888:8888"
+      - "127.0.0.1:9333:9333"
+    volumes:
+      - seaweedfs_data:/data
+      - ./docker/seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro
+
+  web:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    restart: unless-stopped
+    command: >
+      sh -c "python manage.py makemigrations --noinput &&
+             python manage.py migrate --noinput &&
+             python manage.py seed_demo &&
+             python manage.py runserver 0.0.0.0:8000"
+    env_file:
+      - .env
+    environment:
+      USE_SQLITE: "false"
+      CELERY_TASK_ALWAYS_EAGER: "false"
+      STORAGE_BACKEND: "s3"
+      POSTGRES_HOST: "postgres"
+      REDIS_URL: "redis://redis:6379/0"
+      CELERY_BROKER_URL: "redis://redis:6379/0"
+      CELERY_RESULT_BACKEND: "redis://redis:6379/1"
+      S3_ENDPOINT_URL: "http://seaweedfs:9000"
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./backend:/app/backend
+      - ./frontend:/app/frontend
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      seaweedfs:
+        condition: service_started
+
+  worker_triage:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    restart: unless-stopped
+    command: celery -A config worker -Q queue_triage --concurrency=2 --loglevel=info -n triage@%h
+    env_file:
+      - .env
+    environment: &worker_env
+      USE_SQLITE: "false"
+      CELERY_TASK_ALWAYS_EAGER: "false"
+      STORAGE_BACKEND: "s3"
+      POSTGRES_HOST: "postgres"
+      REDIS_URL: "redis://redis:6379/0"
+      CELERY_BROKER_URL: "redis://redis:6379/0"
+      CELERY_RESULT_BACKEND: "redis://redis:6379/1"
+      S3_ENDPOINT_URL: "http://seaweedfs:9000"
+    volumes:
+      - ./backend:/app/backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  worker_cpu:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    restart: unless-stopped
+    command: celery -A config worker -Q queue_cpu --concurrency=4 --loglevel=info -n cpu@%h
+    env_file:
+      - .env
+    environment: *worker_env
+    volumes:
+      - ./backend:/app/backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  worker_gpu:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    restart: unless-stopped
+    command: celery -A config worker -Q queue_gpu --concurrency=1 --loglevel=info -n gpu@%h
+    env_file:
+      - .env
+    environment: *worker_env
+    volumes:
+      - ./backend:/app/backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  worker_fusion:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    restart: unless-stopped
+    command: celery -A config worker -Q queue_fusion --concurrency=2 --loglevel=info -n fusion@%h
+    env_file:
+      - .env
+    environment: *worker_env
+    volumes:
+      - ./backend:/app/backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  redis_data:
+  seaweedfs_data:

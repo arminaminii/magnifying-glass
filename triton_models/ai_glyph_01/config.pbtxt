@@ -1,0 +1,25 @@
+# Proprietary Internal Classifier for AI-Distorted Persian Glyphs
+name: "ai_glyph_01"
+platform: "onnxruntime_onnx"
+max_batch_size: 32
+
+input [
+  {
+    name: "patches"
+    data_type: TYPE_FP32
+    dims: [ 3, 128, 128 ]
+  }
+]
+output [
+  {
+    name: "ai_prob"
+    data_type: TYPE_FP32
+    dims: [ 1 ]
+  }
+]
+
+dynamic_batching {
+  preferred_batch_size: [ 16, 32 ]
+  max_queue_delay_microseconds: 10000
+}
+instance_group [ { count: 1, kind: KIND_GPU } ]

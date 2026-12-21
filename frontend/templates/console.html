@@ -1,0 +1,194 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DocForensics — پنل یکپارچه ارزیابی</title>
+  <link rel="stylesheet" href="{% static 'css/console.css' %}" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><strong>DocForensics</strong> <span class="muted">پنل واحد آپلود و ارزیابی (v0.8 — نهایی: مسیر دو-سرعته Cascade + ممیزی معنایی و حسابداری اختیاری)</span></div>
+    <div class="top-actions">
+      <button id="toggleUploadDrawer" class="btn btn-primary btn-sm">+ آپلود سند جدید</button>
+      <span class="pill">{{ request.user.username }}</span>
+      <a class="btn btn-ghost btn-sm" href="{% url 'logout' %}">خروج</a>
+    </div>
+  </header>
+
+  <section id="uploadPanel" class="upload-drawer">
+    <div class="upload-inner">
+      <input id="caseTitle" class="input" placeholder="عنوان پرونده (اختیاری)" style="max-width:260px;" />
+      <input id="fileInput" type="file" multiple accept=".jpg,.jpeg,.png,.tif,.tiff,.webp,.bmp,.pdf" />
+      <button id="uploadBtn" class="btn btn-primary btn-sm">شروع ارزیابی</button>
+      <span id="uploadProgress" class="muted"></span>
+    </div>
+    <div id="sseBarWrap" style="display:none;margin-top:8px;">
+      <div style="height:6px;background:#1c2b4a;border-radius:999px;overflow:hidden;">
+        <div id="sseBarFill" style="height:100%;width:0%;background:#3b82f6;transition:width .25s;"></div>
+      </div>
+      <div id="sseStageText" class="muted" style="font-size:.75rem;margin-top:4px;"></div>
+    </div>
+  </section>
+
+  <div class="console-grid">
+    <!-- Right sidebar: History & Evidences & HITL -->
+    <aside class="sidebar">
+      <div class="box">
+        <div class="box-title">اسناد اخیر ({{ pages|length }})</div>
+        <form method="get" style="display:flex;gap:6px;margin-bottom:8px;">
+          <input name="q" value="{{ q_search }}" class="input" placeholder="جستجو نام فایل/کد پرونده..." style="margin-bottom:0;font-size:.74rem;padding:6px 8px;" />
+          <select name="decision" class="input" style="margin-bottom:0;max-width:118px;font-size:.72rem;padding:6px;" onchange="this.form.submit()">
+            <option value="">همه وضعیت‌ها</option>
+            <option value="high_risk" {% if decision_filter == "high_risk" %}selected{% endif %}>ریسک بالا</option>
+            <option value="warning" {% if decision_filter == "warning" %}selected{% endif %}>هشدار</option>
+            <option value="review_low_confidence" {% if decision_filter == "review_low_confidence" %}selected{% endif %}>بازبینی انسانی</option>
+            <option value="low_risk" {% if decision_filter == "low_risk" %}selected{% endif %}>سالم</option>
+            <option value="random_audit" {% if decision_filter == "random_audit" %}selected{% endif %}>ممیزی تصادفی</option>
+          </select>
+        </form>
+        <div class="doc-list">
+          {% for p in pages %}
+            <a class="doc-item {% if active_page and active_page.id == p.id %}active{% endif %}" href="?page={{ p.id }}">
+              <div>
+                <div class="doc-name">{{ p.submission.original_filename }}</div>
+                <div class="muted ltr" style="font-size:.72rem;">P{{ p.page_index }}/D{{ p.doc_index }} · Risk {{ p.risk_score|default:0|floatformat:1 }}</div>
+              </div>
+              <span class="badge badge-{{ p.decision }}">{{ p.get_decision_display }}</span>
+            </a>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="box">
+        <div class="box-title">رجیستری مهر و امضا ({{ registry_items|length }})</div>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;max-height:170px;overflow-y:auto;">
+          {% for reg in registry_items %}
+            <div style="background:#0d1628;border:1px solid #243352;border-radius:7px;padding:5px;text-align:center;">
+              {% if reg.crop_object_key %}
+                <img src="/api/v1/registry/{{ reg.id }}/crop/" alt="{{ reg.kind }}" style="width:100%;height:46px;object-fit:contain;background:#fff;border-radius:4px;" />
+              {% endif %}
+              <div style="font-size:.66rem;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ reg.get_kind_display }} · {{ reg.entity_label|default:"—" }}</div>
+            </div>
+          {% empty %}
+            <div class="muted" style="font-size:.75rem;grid-column:1/-1;">هنوز مهر یا امضایی ثبت نشده است.</div>
+          {% endfor %}
+        </div>
+      </div>
+
+      {% if active_page %}
+      <div class="box">
+        <div class="box-title">خلاصه ارزیابی</div>
+        <div class="scores">
+          <div><strong>{{ active_page.risk_score|default:0|floatformat:1 }}</strong><span>ریسک</span></div>
+          <div><strong>{{ active_page.confidence_score|default:0|floatformat:1 }}%</strong><span>اطمینان</span></div>
+        </div>
+        <p class="summary">{{ active_page.persian_summary }}</p>
+        {% if active_page.random_audit_selected %}
+          <div style="margin-top:8px;padding:6px 8px;border-radius:7px;background:#312e81;color:#e0e7ff;font-size:.73rem;">ممیزی ضددورزدن (Anti-Evasion): انتخاب‌شده در نمونه‌گیری تصادفی</div>
+        {% endif %}
+        {% if active_page.forensic_report_fa.abc_hypotheses_fa %}
+          <div style="margin-top:8px;padding:8px;border-radius:8px;background:#3f1218;border:1px solid #991b1b;font-size:.74rem;color:#fecaca;">
+            <strong>فرضیه‌های علت‌ومعلولی (A+B→C):</strong>
+            {% for hyp in active_page.forensic_report_fa.abc_hypotheses_fa %}<div style="margin-top:4px;">• {{ hyp }}</div>{% endfor %}
+          </div>
+        {% endif %}
+        {% if active_page.forensic_report_fa.disclaimers_fa %}
+          <div style="margin-top:8px;padding:7px;border-radius:8px;background:#1e1b4b;border:1px solid #4338ca;font-size:.72rem;color:#c7d2fe;">
+            {% for d in active_page.forensic_report_fa.disclaimers_fa %}<div>• {{ d }}</div>{% endfor %}
+          </div>
+        {% endif %}
+        <div style="display:flex;gap:6px;margin-top:8px;">
+          <a class="btn btn-primary btn-sm" style="flex:1;text-align:center;" target="_blank" href="/api/v1/pages/{{ active_page.id }}/export/html/">چاپ / PDF گزارش</a>
+          <a class="btn btn-ghost btn-sm" style="flex:1;text-align:center;" href="/api/v1/pages/{{ active_page.id }}/export/json/">JSON امضاشده</a>
+        </div>
+        {% if active_page.submission.case.case_risk_score %}
+          <div class="muted" style="font-size:.71rem;margin-top:6px;">
+            وضعیت کل پرونده ({{ active_page.submission.case.reference_code }}): <strong>{{ active_page.submission.case.case_decision }}</strong> (ریسک {{ active_page.submission.case.case_risk_score|floatformat:1 }})
+          </div>
+        {% endif %}
+        <div class="muted ltr" style="font-size:.68rem;margin-top:8px;">Policy: {{ active_page.audit_meta.policy_profile|default:"balanced" }} | Engine: {{ active_page.audit_meta.fusion_engine|default:"—" }} | Quality: {{ active_page.audit_meta.input_quality.quality_score|default:"—" }}</div>
+      </div>
+
+      <div class="box">
+        <div class="box-title">ممیزی لایه ۰ و هندسه لایه ۱</div>
+        <div class="muted ltr" style="font-size:.7rem;word-break:break-all;margin-bottom:6px;">
+          MIME: {{ active_page.submission.mime_type }} | pHash: {{ active_page.submission.phash|default:"—" }}<br>
+          Skew: {{ active_page.audit_meta.geometry.global_skew_deg|default:0 }}° | MED-ROI: {{ active_page.med_roi_masks|length }}
+        </div>
+        {% for al in active_page.submission.triage_alerts %}
+          <div class="ev-card" style="cursor:default;">
+            <div class="ltr" style="font-size:.7rem;color:#fbbf24;">{{ al.code }} ({{ al.severity }})</div>
+            <div style="font-size:.76rem;">{{ al.message_fa }}</div>
+          </div>
+        {% empty %}
+          <div class="muted" style="font-size:.76rem;">هشداری در لایه ۰ ثبت نشده است.</div>
+        {% endfor %}
+      </div>
+
+      <div class="box">
+        <div class="box-title">شواهد و گراف A→B→C ({{ active_page.evidences.count }})</div>
+        <div id="evidenceList">
+          {% for ev in active_page.evidences.all %}
+            <div class="ev-card" data-ev-id="{{ ev.id }}">
+              <div class="ltr" style="font-size:.72rem;color:#93c5fd;">{{ ev.rule_code }} · {{ ev.confidence|floatformat:0 }}%</div>
+              <div><strong>{{ ev.title_fa }}</strong></div>
+              <div class="muted" style="font-size:.76rem;">{{ ev.description_fa }}</div>
+            </div>
+          {% empty %}
+            <div class="muted" style="font-size:.78rem;">در فاز ۰ هنوز شاهدی استخراج نشده است.</div>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="box">
+        <div class="box-title">ثبت رای / بازخورد (HITL)</div>
+        <form id="feedbackForm">
+          <select id="verdictSelect" class="input">
+            {% for val, lbl in verdicts %}<option value="{{ val }}">{{ lbl }}</option>{% endfor %}
+          </select>
+          <textarea id="verdictNotes" class="input" rows="2" placeholder="توضیح کوتاه..."></textarea>
+          <button class="btn btn-primary btn-sm" style="width:100%;">ثبت رای</button>
+          <div id="feedbackMsg" style="font-size:.78rem;margin-top:6px;"></div>
+        </form>
+        <div id="feedbackList">
+          {% for fb in active_page.feedbacks.all %}
+            <div class="fb-item"><strong>{{ fb.get_verdict_display }}</strong> <span class="muted">({{ fb.analyst.username|default:"—" }})</span>{% if fb.notes %}<br>{{ fb.notes }}{% endif %}</div>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+    </aside>
+
+    <!-- Main 8-layer Canvas viewer -->
+    <main class="viewer">
+      <div class="toolbar">
+        <div class="layers">
+          <button class="layer-btn" data-layer="original">اصلی</button>
+          <button class="layer-btn" data-layer="noise_residual">Noise Residual</button>
+          <button class="layer-btn" data-layer="noise_variance">Noise Var</button>
+          <button class="layer-btn" data-layer="ela">ELA</button>
+          <button class="layer-btn" data-layer="jpeg_grid">JPEG Grid</button>
+          <button class="layer-btn" data-layer="copy_move">Copy-Move</button>
+          <button class="layer-btn" data-layer="edge_sharpness">Edge</button>
+          <button class="layer-btn" data-layer="deep_mask">Deep / AI</button>
+          <button class="layer-btn active" data-layer="combined">Combined</button>
+        </div>
+        <div class="controls">
+          <label>آلفا <input id="opacityRange" type="range" min="0" max="1" step="0.05" value="0.55" /></label>
+          <label title="پرده مقایسه اصلی / لایه">پرده <input id="splitRange" type="range" min="0" max="1" step="0.02" value="1" style="width:70px;" /></label>
+          <span id="zoomLabel" class="ltr">100%</span>
+          <button id="fitBtn" class="btn btn-ghost btn-sm">تنظیم قاب</button>
+        </div>
+      </div>
+      <div id="viewport" class="viewport">
+        <canvas id="canvas"></canvas>
+      </div>
+    </main>
+  </div>
+
+  <script id="activeReport" type="application/json">{{ active_report_json|safe }}</script>
+  <script src="{% static 'js/console.js' %}"></script>
+</body>
+</html>

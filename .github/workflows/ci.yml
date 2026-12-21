@@ -1,0 +1,41 @@
+name: CI — DocForensics (v0.6 Final)
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    env:
+      DJANGO_SETTINGS_MODULE: config.settings.local
+      USE_SQLITE: "true"
+      CELERY_TASK_ALWAYS_EAGER: "true"
+      STORAGE_BACKEND: "local"
+      DJANGO_SECRET_KEY: "ci-only-test-secret-key-not-for-prod"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install system & Python dependencies
+        run: |
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends libimage-exiftool-perl
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      - name: Django checks, migrations & unit tests
+        working-directory: backend
+        run: |
+          python manage.py check
+          python manage.py makemigrations --noinput
+          python manage.py migrate --noinput
+          python manage.py test apps.documents
+      - name: Triton commercial license audit
+        run: python triton_models/export_to_onnx_trt.py --audit
+      - name: Train calibrated Layer 5 model & run 25-scenario Regression Suite
+        run: |
+          python synthetic_lab/train_fusion_model.py --out /tmp/ci_fusion.joblib
+          python synthetic_lab/run_regression.py --model /tmp/ci_fusion.joblib
+          python -c "import sys; sys.path.insert(0, 'backend'); from synthetic_lab.crossdoc_suite import run_crossdoc_regression_suite; r = run_crossdoc_regression_suite(); assert r['metrics']['f1'] == 1.0 and r['metrics']['false_positive_rate'] == 0.0, r"

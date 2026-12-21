@@ -1,0 +1,53 @@
+# Python & Django
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+.pytest_cache/
+.ruff_cache/
+*.sqlite3
+staticfiles/
+media/
+local_storage/
+
+# Secrets & Environment
+.env
+.env.*
+!.env.example
+
+# Sensitive Documents (NEVER commit real documents)
+data/
+samples/
+raw_docs/
+*.pdf
+*.jpg
+*.jpeg
+*.png
+*.tif
+*.tiff
+*.bmp
+*.webp
+
+# Model Weights & Compiled Engines
+weights/
+checkpoints/
+triton_models/**/1/*.onnx
+triton_models/**/1/*.plan
+*.onnx
+*.pth
+*.pt
+*.ckpt
+*.engine
+
+# Docker local volumes
+pgdata/
+seaweedfs_data/
+redis_data/
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

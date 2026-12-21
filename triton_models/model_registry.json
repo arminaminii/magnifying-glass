@@ -1,0 +1,98 @@
+{
+  "trufor": {
+    "triton_model_name": "trufor",
+    "onnx_filename": "trufor.onnx",
+    "role": "backbone_pixel_mask_and_confidence",
+    "input_size": [
+      512,
+      512
+    ],
+    "max_batch_size": 8,
+    "license": "Academic / Custom UNINA (Verify before commercial launch)",
+    "commercial_safe_pretrained": true,
+    "requires_internal_retrain_for_prod": false,
+    "imdlbenco_name": "TruFor",
+    "conditional_rule": "always",
+    "notes": "Primary manipulation mask + confidence map backbone (Noiseprint++ + Transformer)."
+  },
+  "catnet": {
+    "triton_model_name": "catnet",
+    "onnx_filename": "catnet.onnx",
+    "role": "jpeg_dct_grid_forensics",
+    "input_size": [
+      512,
+      512
+    ],
+    "max_batch_size": 8,
+    "license": "CC BY-NC 4.0 (Pretrained weights are Non-Commercial!)",
+    "commercial_safe_pretrained": false,
+    "requires_internal_retrain_for_prod": true,
+    "imdlbenco_name": "CAT_Net",
+    "conditional_rule": "jpeg_only",
+    "notes": "Blocked in commercial mode unless internally retrained (CATNET_INTERNALLY_RETRAINED=true)."
+  },
+  "safire": {
+    "triton_model_name": "safire",
+    "onnx_filename": "safire.onnx",
+    "role": "multi_source_partitioning",
+    "input_size": [
+      512,
+      512
+    ],
+    "max_batch_size": 4,
+    "license": "Code: Apache-2.0 | Weights: CC BY 4.0",
+    "commercial_safe_pretrained": true,
+    "requires_internal_retrain_for_prod": false,
+    "imdlbenco_name": "SAFIRE",
+    "conditional_rule": "suspicious_or_random_audit",
+    "notes": "Segments image into distinct source origins (paper / pasted digit / stamp / signature)."
+  },
+  "doctamper_adcd": {
+    "triton_model_name": "doctamper_adcd",
+    "onnx_filename": "doctamper_adcd.onnx",
+    "role": "compressed_document_text_manipulation",
+    "input_size": [
+      512,
+      512
+    ],
+    "max_batch_size": 8,
+    "license": "Apache-2.0 / Research (Audit checkpoint license before commercial deploy)",
+    "commercial_safe_pretrained": true,
+    "requires_internal_retrain_for_prod": false,
+    "imdlbenco_name": "DocTamper_ADCD",
+    "conditional_rule": "always",
+    "notes": "Specialized for tiny document text edits under multi-quality JPEG compression."
+  },
+  "universal_fake_detect": {
+    "triton_model_name": "universal_fake_detect",
+    "onnx_filename": "universal_fake_detect.onnx",
+    "role": "aigc_diffusion_detector",
+    "input_size": [
+      224,
+      224
+    ],
+    "max_batch_size": 16,
+    "license": "MIT / Apache-2.0",
+    "commercial_safe_pretrained": true,
+    "requires_internal_retrain_for_prod": false,
+    "imdlbenco_name": "UniversalFakeDetect",
+    "conditional_rule": "always",
+    "notes": "Detects Diffusion/SD/Inpainting AI-generated regions without retraining."
+  },
+  "ai_glyph_01": {
+    "triton_model_name": "ai_glyph_01",
+    "onnx_filename": "ai_glyph_01.onnx",
+    "role": "persian_ai_glyph_distortion",
+    "input_size": [
+      128,
+      128
+    ],
+    "max_batch_size": 32,
+    "license": "Proprietary Internal (Trained on synthetic_lab Persian glyphs)",
+    "commercial_safe_pretrained": true,
+    "requires_internal_retrain_for_prod": false,
+    "imdlbenco_name": "Custom_AI_Glyph_01",
+    "conditional_rule": "always",
+    "notes": "Detects melted/garbled Persian glyph strokes & diffusion halos; has built-in CPU analytical fallback."
+  }
+}

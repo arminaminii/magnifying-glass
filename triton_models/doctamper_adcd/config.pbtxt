@@ -1,0 +1,25 @@
+# DocTamper / ADCD-Net — Compressed Document Text Manipulation Localization
+name: "doctamper_adcd"
+platform: "tensorrt_plan"
+max_batch_size: 8
+
+input [
+  {
+    name: "image"
+    data_type: TYPE_FP32
+    dims: [ 3, 512, 512 ]
+  }
+]
+output [
+  {
+    name: "manipulation_map"
+    data_type: TYPE_FP32
+    dims: [ 1, 512, 512 ]
+  }
+]
+
+dynamic_batching {
+  preferred_batch_size: [ 4, 8 ]
+  max_queue_delay_microseconds: 15000
+}
+instance_group [ { count: 1, kind: KIND_GPU } ]

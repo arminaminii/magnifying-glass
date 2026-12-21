@@ -1,0 +1,25 @@
+# SAFIRE (AAAI 2025) — Apache-2.0 code / CC BY 4.0 weights
+name: "safire"
+platform: "tensorrt_plan"
+max_batch_size: 4
+
+input [
+  {
+    name: "image"
+    data_type: TYPE_FP32
+    dims: [ 3, 512, 512 ]
+  }
+]
+output [
+  {
+    name: "source_anomaly_map"
+    data_type: TYPE_FP32
+    dims: [ 1, 512, 512 ]
+  }
+]
+
+dynamic_batching {
+  preferred_batch_size: [ 2, 4 ]
+  max_queue_delay_microseconds: 20000
+}
+instance_group [ { count: 1, kind: KIND_GPU } ]

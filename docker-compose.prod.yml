@@ -1,0 +1,71 @@
+# Production Override (20,000+ docs/day: Gunicorn/gevent + Nginx + Prometheus + Grafana + NVIDIA Triton)
+# Usage: docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+services:
+  web:
+    command: gunicorn config.wsgi:application --worker-class gevent --workers 4 --bind 0.0.0.0:8000 --timeout 120
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.prod
+      DJANGO_DEBUG: "false"
+      INFERENCE_BACKEND: "triton"
+      TRITON_URL: "triton:8001"
+      ALLOW_NONCOMMERCIAL_WEIGHTS: "false"
+      FUSION_POLICY_PROFILE: "balanced"
+    ports: []
+
+  nginx:
+    image: nginx:alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    volumes:
+      - ./docker/nginx.prod.conf:/etc/nginx/conf.d/default.conf:ro
+      - static_volume:/app/backend/staticfiles:ro
+    depends_on:
+      - web
+
+  prometheus:
+    image: prom/prometheus:latest
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./docker/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    depends_on:
+      - web
+
+  grafana:
+    image: grafana/grafana:latest
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-change_me_grafana}
+    volumes:
+      - grafana_data:/var/lib/grafana
+    depends_on:
+      - prometheus
+
+  # Enable on GPU host with NVIDIA Container Toolkit & exported TensorRT engines:
+  # triton:
+  #   image: nvcr.io/nvidia/tritonserver:24.10-py3
+  #   restart: unless-stopped
+  #   command: tritonserver --model-repository=/models --strict-model-config=false
+  #   volumes:
+  #     - ./triton_models:/models:ro
+  #   ports:
+  #     - "127.0.0.1:8001:8001"
+  #     - "127.0.0.1:8002:8002"
+  #   deploy:
+  #     resources:
+  #       reservations:
+  #         devices:
+  #           - driver: nvidia
+  #             count: 1
+  #             capabilities: [gpu]
+
+volumes:
+  static_volume:
+  prometheus_data:
+  grafana_data:

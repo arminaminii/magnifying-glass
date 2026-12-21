@@ -1,0 +1,20 @@
+{
+  "identities": [
+    {
+      "name": "docforensics_app",
+      "credentials": [
+        {
+          "accessKey": "docforensics_admin",
+          "secretKey": "docforensics_secret_change_me"
+        }
+      ],
+      "actions": [
+        "Admin",
+        "Read",
+        "Write",
+        "List",
+        "Tagging"
+      ]
+    }
+  ]
+}
